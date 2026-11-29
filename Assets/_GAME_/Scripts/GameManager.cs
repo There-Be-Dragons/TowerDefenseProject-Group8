@@ -104,9 +104,18 @@ public class GameManager : MonoBehaviour
 
     }
 
-    public int GetTimeLeft()
+    public int GetClockMinutes()
     {
-        return Mathf.CeilToInt(timeLeft);
+        const int dawn = 8 * 60;
+        const int minutesPerPhase = 12 * 60;
+
+        if (!hasStarted) return dawn;
+
+        float phaseLength = isNight ? nightLength : dayLength;
+        float progress = phaseLength > 0f ? Mathf.Clamp01(1f - timeLeft / phaseLength) : 0f;
+        int elapsedMinutes = Mathf.Min(minutesPerPhase - 1, Mathf.FloorToInt(progress * minutesPerPhase));
+        int phaseStart = isNight ? dawn + minutesPerPhase : dawn;
+        return (phaseStart + elapsedMinutes) % (24 * 60);
     }
 
     private void Awake()

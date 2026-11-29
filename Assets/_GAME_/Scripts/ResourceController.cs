@@ -1,9 +1,7 @@
 using UnityEngine;
-using UnityEngine.Serialization;
 
 public class ResourceController : MonoBehaviour
 {
-    [FormerlySerializedAs("Scrap")]
     [SerializeField] private int startingScrap = 75;
 
     private static ResourceController instance;

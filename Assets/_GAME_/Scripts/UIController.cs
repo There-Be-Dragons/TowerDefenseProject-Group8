@@ -85,7 +85,10 @@ public class UIController : MonoBehaviour
     private void Update()
     {
         GameManager game = GameManager.Instance;
-        timeText.text = $"{game.GetTimeLeft()}s";
+        int clockMinutes = game.GetClockMinutes();
+        int hour = clockMinutes / 60;
+        int displayHour = hour % 12;
+        timeText.text = $"{(displayHour == 0 ? 12 : displayHour)}:{clockMinutes % 60:00} {(hour < 12 ? "AM" : "PM")}";
         scrapText.text = "Scrap: " + ResourceController.Instance.Scrap;
         dayNightText.text = game.isNight ? $"Night {game.nightNumber}" : $"Day {game.nightNumber + 1}";
         RefreshUpgrades();

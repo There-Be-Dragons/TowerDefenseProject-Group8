@@ -12633,8 +12633,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c973cd550e87f4c48affc499a5ccdeca, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
-  dayLength: 30
-  nightLength: 30
+  dayLength: 45
+  nightLength: 50
   endDayDelay: 2
   nightSprite: {fileID: 2022133328}
   nightAlpha: 0.843
