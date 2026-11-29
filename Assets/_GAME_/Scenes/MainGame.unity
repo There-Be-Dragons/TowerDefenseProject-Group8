@@ -17114,13 +17114,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeController
   damageUpgradeCost: 10
   damageUpgradePercent: 1.15
-  damageUpgradeLimit: 3
+  damageUpgradeLimit: 200
   fireRateUpgradeCost: 15
   fireRateUpgradePercent: 1.65
-  fireRateUpgradeLimit: 10
+  fireRateUpgradeLimit: 200
   rangeUpgradeCost: 20
   rangeUpgradePercent: 2.15
-  rangeUpgradeLimit: 3
+  rangeUpgradeLimit: 100
   doubleBarrelCost: 40
   statCostMultiplier: 1.15
 --- !u!1001 &6712478198570067001
