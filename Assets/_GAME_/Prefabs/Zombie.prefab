@@ -57,6 +57,8 @@ MonoBehaviour:
   attackInterval: 2
   attackReach: 0.5
   zombieDeathEffectPrefab: {fileID: 601122631368923094, guid: 6e21c9a8109d1bf439b088db19b2a9a9, type: 3}
+  zombieFragmentsPrefab: {fileID: 5832470512287705896, guid: 9d51e5a4a9934a1c819a10c453300127, type: 3}
+  daylightSteamPrefab: {fileID: 5832470512287705896, guid: 4845f871639e4aa6bf22cc985f602c55, type: 3}
   zombieSpriteRenderers:
   - {fileID: 4003875425055292645}
   bottomLeftColor: {r: 0.45911938, g: 0.45911938, b: 0.45911938, a: 1}

@@ -14,13 +14,30 @@ public class Zombie : MonoBehaviour
     [SerializeField, Min(0f)] private float attackReach = 0.25f;
 
     [SerializeField] private GameObject zombieDeathEffectPrefab;
+    [SerializeField] private ParticleSystem zombieFragmentsPrefab;
+    [SerializeField] private ParticleSystem daylightSteamPrefab;
     [SerializeField] private SpriteRenderer[] zombieSpriteRenderers;
     [SerializeField] private Color bottomLeftColor = Color.green;
     [SerializeField] private Color bottomRightColor = Color.green;
     [SerializeField] private Color topLeftColor = Color.green;
     [SerializeField] private Color topRightColor = Color.green;
+    [SerializeField] private Color daylightTint = new Color(0f, 0f, 0f, 0.7f);
+
+    [SerializeField, Min(0f)] private float hitDuration = 0.12f;
+    [SerializeField] private Color hitFlashColor = Color.red;
+    [SerializeField, Range(0f, 1f)] private float hitFlashStrength = 0.35f;
+    [SerializeField, Min(0f)] private float hitShakeDistance = 0.2f;
+    [SerializeField, Min(0f)] private float hitShakeSpeed = 110f;
+
+    [SerializeField, Min(0f)] private float deathEffectLifetime = 1f;
+    [SerializeField] private Color fragmentTint = new Color(0.5f, 0.28f, 0.14f);
+    [SerializeField, Range(0f, 1f)] private float fragmentTintStrength = 0.7f;
+    [SerializeField] private Vector2 fragmentDarkness = new Vector2(0.15f, 0.35f);
 
     private SpriteRenderer zombieSpriteRenderer;
+    private Vector3 spritePosition;
+    private float hitUntil;
+    private ParticleSystem daylightSteam;
     private Rigidbody2D rb;
     private ZombieController controller;
     private int waypointIndex;
@@ -106,6 +123,7 @@ public class Zombie : MonoBehaviour
 
         var r = Random.Range(0, zombieSpriteRenderers.Length);
         zombieSpriteRenderer = zombieSpriteRenderers[r];
+        spritePosition = zombieSpriteRenderer.transform.localPosition;
         zombieSpriteRenderers[r].gameObject.SetActive(true);
     }
 
@@ -117,20 +135,51 @@ public class Zombie : MonoBehaviour
         {
             nightAppearance = isNight;
             fading = true;
+
+            if (!isNight)
+            {
+                TakeDamage(health * (controller.daylightDamagePercent / 100f));
+                if (!IsAlive) return;
+
+                if (daylightSteam == null)
+                    daylightSteam = Instantiate(daylightSteamPrefab, transform, false);
+
+                Bounds spriteBounds = zombieSpriteRenderer.bounds;
+                daylightSteam.transform.position = new Vector3(spriteBounds.center.x, spriteBounds.min.y, spriteBounds.center.z);
+                daylightSteam.Play();
+            }
+            else if (daylightSteam != null)
+            {
+                daylightSteam.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
         }
 
-        if (!fading) return;
+        if (!fading && hitUntil <= 0f) return;
 
-        Color target = isNight ? randomColor : Color.black * 0.7f;
-        currentColor = Color.Lerp(currentColor, target, blend);
-
-        if (((Vector4)(currentColor - target)).sqrMagnitude < 0.0001f)
+        if (fading)
         {
-            currentColor = target;
-            fading = false;
+            Color target = isNight ? randomColor : daylightTint;
+            currentColor = Color.Lerp(currentColor, target, blend);
+
+            if (((Vector4)(currentColor - target)).sqrMagnitude < 0.0001f)
+            {
+                currentColor = target;
+                fading = false;
+            }
         }
 
-        zombieSpriteRenderer.color = currentColor;
+        Color color = currentColor;
+        if (hitUntil > 0f)
+        {
+            float strength = hitDuration > 0f ? Mathf.Clamp01((hitUntil - Time.time) / hitDuration) : 0f;
+            float shake = Mathf.Sin(Time.time * hitShakeSpeed) * strength * hitShakeDistance;
+            zombieSpriteRenderer.transform.localPosition = spritePosition + Vector3.right * shake;
+            color = Color.Lerp(currentColor, hitFlashColor, strength * hitFlashStrength);
+            color.a = currentColor.a;
+            if (strength <= 0f) hitUntil = 0f;
+        }
+
+        zombieSpriteRenderer.color = color;
     }
 
     public void Initialize(PathController newPath, ZombieController newController)
@@ -244,17 +293,37 @@ public class Zombie : MonoBehaviour
     {
         if (health <= 0f || damage <= 0f) return;
 
+        float damageTaken = Mathf.Min(health, damage);
+        Vector3 position = transform.position;
         health -= damage;
+        FloatingTextController floatingText = FloatingTextController.Instance;
 
         if (health <= 0f)
         {
             StopMoving();
-            GameManager.Instance.AddScrap(scrapReward);
+            GameManager.Instance.ZombiesKilled++;
+            ResourceController.Instance.AddScrap(scrapReward);
 
-            var deathEffect = Instantiate(zombieDeathEffectPrefab, transform.position, Quaternion.identity);
-            Destroy(deathEffect, 1f);
+            var deathEffect = Instantiate(zombieDeathEffectPrefab, position, Quaternion.identity);
+            Destroy(deathEffect, deathEffectLifetime);
+
+            var fragments = Instantiate(zombieFragmentsPrefab, position, Quaternion.identity);
+            Color tint = Color.Lerp(currentColor, fragmentTint, fragmentTintStrength);
+            var particles = fragments.main;
+            particles.startColor = new ParticleSystem.MinMaxGradient(
+                Color.Lerp(tint, Color.black, fragmentDarkness.y),
+                Color.Lerp(tint, Color.black, fragmentDarkness.x));
+            fragments.Play();
+
             Destroy(gameObject);
+
+            floatingText?.ShowDeathDamage(this, position, damageTaken);
+            floatingText?.ShowScrap(position, scrapReward);
+            return;
         }
+
+        hitUntil = Time.time + hitDuration;
+        floatingText?.AddDamage(this, damageTaken);
     }
 
     public static Color RandomColor(Color bottomLeft, Color bottomRight, Color topLeft, Color topRight)

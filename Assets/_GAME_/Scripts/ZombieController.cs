@@ -3,7 +3,9 @@ using UnityEngine;
 
 public class ZombieController : MonoBehaviour
 {
-    [SerializeField, Min(0f)] public float scrapPerHealth = 0.0045f;
+    [SerializeField, Min(0f)] public float scrapPerHealth = 0.005f;
+    [SerializeField, Range(0f, 100f)] public float daylightDamagePercent = 25f;
+    [SerializeField, Min(0.01f)] private float appearanceFadeSpeed = 2f;
     [SerializeField] private GateController gate;
 
     private const float cellSize = 1f;
@@ -18,7 +20,7 @@ public class ZombieController : MonoBehaviour
     private void Update()
     {
         bool isNight = GameManager.Instance.isNight;
-        float blend = 2f * Time.deltaTime;
+        float blend = appearanceFadeSpeed * Time.deltaTime;
 
         foreach (Zombie zombie in zombies)
         {

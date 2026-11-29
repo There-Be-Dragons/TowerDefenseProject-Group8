@@ -7,8 +7,7 @@ public class GameManager : MonoBehaviour
 {
     [SerializeField] private float dayLength = 60f;
     [SerializeField] private float nightLength = 90f;
-    public int scrap;
-    [SerializeField] private int startingScrap = 50;
+    [SerializeField, Min(0f)] private float endDayDelay = 2f;
     [SerializeField] private SpriteRenderer nightSprite;
     [SerializeField, Range(0f, 1f)] private float nightAlpha = 0.6f;
     [SerializeField, Min(0.01f)] private float nightFadeSpeed = 2f;
@@ -25,10 +24,13 @@ public class GameManager : MonoBehaviour
 
     private bool hasStarted = false;
     private bool isGameOver;
-    private float scrapProgress;
 
     public bool HasStarted => hasStarted;
     public bool CanBuild => hasStarted && !isGameOver && !isNight && Time.timeScale > 0f;
+    public int DaysSurvived => nightNumber;
+    public int ZombiesKilled { get; internal set; }
+    public int TowersBuilt { get; internal set; }
+    public int UpgradesPurchased { get; internal set; }
 
     public static GameManager Instance
     {
@@ -94,6 +96,8 @@ public class GameManager : MonoBehaviour
     {
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
+#elif UNITY_WEBGL
+        RestartGame();
 #else
         Application.Quit();
 #endif
@@ -119,7 +123,6 @@ public class GameManager : MonoBehaviour
 
     private void Start()
     {        
-        scrap = startingScrap;
         Pause();
         UIController.Instance.ToggleStartMenu(true);    
 
@@ -157,33 +160,11 @@ public class GameManager : MonoBehaviour
 
     public void EndDay()
     {
-        if (CanBuild && timeLeft > 2f)
+        if (CanBuild && timeLeft > endDayDelay)
         {
-            timeLeft = 2f;
+            timeLeft = endDayDelay;
             UIController.Instance.ToggleEndDayButton(false);
         }
-    }
-
-    public void AddScrap(int amount)
-    {
-        scrap += amount;
-        scrap = Mathf.Max(scrap, 0);
-    }
-
-    public void AddScrap(float amount)
-    {
-        if (amount <= 0f) return;
-
-        scrapProgress += amount;
-        int wholeScrap = Mathf.FloorToInt(scrapProgress + 0.0001f);
-        scrapProgress = Mathf.Max(0f, scrapProgress - wholeScrap);
-        AddScrap(wholeScrap);
-    }
-
-    public void SpendScrap(int amount)
-    {
-        scrap -= amount;
-        scrap = Mathf.Max(scrap, 0);
     }
 
     public void StartDay()

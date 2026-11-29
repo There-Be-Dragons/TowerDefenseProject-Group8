@@ -10,6 +10,7 @@ public class GateController : MonoBehaviour
     [SerializeField] private RectTransform healthForeground;
 
     private float maxHealth;
+    private CameraController cameraController;
     public Bounds Area => bounds.bounds;
     public float Health => health;
     public bool IsDestroyed => health <= 0f;
@@ -17,13 +18,18 @@ public class GateController : MonoBehaviour
     private void Awake()
     {
         maxHealth = health;
+        Camera camera = Camera.main;
+        if (camera != null) cameraController = camera.GetComponent<CameraController>();
     }
 
     public void TakeDamage(float damage)
     {
         if (IsDestroyed || damage <= 0f) return;
 
-        health = Mathf.Max(0f, health - damage);
+        float damageTaken = Mathf.Min(health, damage);
+        health -= damageTaken;
+        if (cameraController != null) cameraController.Shake();
+        FloatingTextController.Instance?.ShowGateDamage(Area.center, damageTaken);
 
         if (IsDestroyed)
             onDestroyed.Invoke();

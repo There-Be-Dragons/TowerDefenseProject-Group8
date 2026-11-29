@@ -12,15 +12,20 @@ public class ZombieSpawner : MonoBehaviour
     [SerializeField, Min(1)] private int maxNightThreat = 120;
     [SerializeField, Min(1)] private int healthScalingStartNight = 5;
     [SerializeField, Min(0f)] private float healthGrowthPerNight = 0.04f;
+    [SerializeField, Min(0f)] private float nightScrapFalloff = 0.5f;
 
     [Header("Pacing")]
     [SerializeField, Min(1)] private int groupsPerNight = 3;
     [SerializeField, Min(0f)] private float groupBreak = 1.5f;
+    [SerializeField, Range(0f, 1f)] private float maxGroupBreakShare = 0.5f;
+    [SerializeField, Min(0.01f)] private float minimumSpawnInterval = 0.1f;
+    [SerializeField, Min(0f)] private float blockedSpawnRetry = 0.2f;
     [SerializeField, Min(1)] private int maxAliveZombies = 120;
 
     [Header("Runners")]
     [SerializeField, Min(1)] private int runnerStartNight = 3;
     [SerializeField, Range(0f, 0.4f)] private float runnerThreatShare = 0.2f;
+    [SerializeField, Min(1)] private int runnerSpawnSpacing = 3;
     [SerializeField, Min(0.01f)] private float runnerHealthMultiplier = 0.65f;
     [SerializeField, Min(0.01f)] private float runnerSpeedMultiplier = 1.5f;
     [SerializeField, Min(0.01f)] private float runnerSizeMultiplier = 0.85f;
@@ -29,14 +34,12 @@ public class ZombieSpawner : MonoBehaviour
     [Header("Bruisers")]
     [SerializeField, Min(1)] private int bruiserStartNight = 5;
     [SerializeField, Range(0f, 0.4f)] private float bruiserThreatShare = 0.2f;
+    [SerializeField, Min(1)] private int bruiserThreatCost = 3;
+    [SerializeField, Min(1)] private int bruiserSpawnSpacing = 6;
     [SerializeField, Min(0.01f)] private float bruiserHealthMultiplier = 6f;
     [SerializeField, Min(0.01f)] private float bruiserSpeedMultiplier = 0.5f;
     [SerializeField, Min(0.01f)] private float bruiserSizeMultiplier = 1.15f;
     [SerializeField, Min(1f)] private float bruiserDamageMultiplier = 3f;
-
-    private const int bruiserThreatCost = 3;
-    private const float minimumSpawnInterval = 0.1f;
-    private const float blockedSpawnRetry = 0.2f;
 
     private GameManager gameManager;
     private Zombie zombieTemplate;
@@ -84,7 +87,8 @@ public class ZombieSpawner : MonoBehaviour
         NightThreatTarget = Mathf.FloorToInt(Mathf.Clamp(firstNightThreat + nightIndex * (float)threatPerNight,
             1f, Mathf.Max(1, maxNightThreat)));
         NightHealthMultiplier = 1f + Mathf.Max(0, plannedNight - healthScalingStartNight) * healthGrowthPerNight;
-        NightRewardMultiplier = Mathf.Sqrt(Mathf.Min(1f, Mathf.Max(1, firstNightThreat) / (float)NightThreatTarget));
+        float threatRatio = Mathf.Min(1f, Mathf.Max(1, firstNightThreat) / (float)NightThreatTarget);
+        NightRewardMultiplier = Mathf.Pow(threatRatio, nightScrapFalloff);
 
         ResetSpawnComposition();
         TargetZombiesPerNight = ZombiesRemainingInCycle;
@@ -92,7 +96,7 @@ public class ZombieSpawner : MonoBehaviour
         groupSize = Mathf.CeilToInt(TargetZombiesPerNight / (float)Mathf.Max(1, groupsPerNight));
 
         float groupDuration = gameManager.timeLeft * groupSize / TargetZombiesPerNight;
-        plannedGroupBreak = groupSize > 1 ? Mathf.Min(groupBreak, groupDuration * 0.5f) : groupDuration;
+        plannedGroupBreak = groupSize > 1 ? Mathf.Min(groupBreak, groupDuration * maxGroupBreakShare) : groupDuration;
         spawnInterval = Mathf.Max(minimumSpawnInterval,
             (groupDuration - plannedGroupBreak) / Mathf.Max(1, groupSize - 1));
         nextSpawnTime = Time.time;
@@ -100,11 +104,12 @@ public class ZombieSpawner : MonoBehaviour
 
     private void ResetSpawnComposition()
     {
+        int threatCost = Mathf.Max(1, bruiserThreatCost);
         bruiserRemaining = plannedNight >= bruiserStartNight
-            ? Mathf.FloorToInt(NightThreatTarget * bruiserThreatShare / bruiserThreatCost) : 0;
+            ? Mathf.FloorToInt(NightThreatTarget * bruiserThreatShare / threatCost) : 0;
         runnerRemaining = plannedNight >= runnerStartNight
             ? Mathf.FloorToInt(NightThreatTarget * runnerThreatShare) : 0;
-        normalRemaining = NightThreatTarget - runnerRemaining - bruiserRemaining * bruiserThreatCost;
+        normalRemaining = NightThreatTarget - runnerRemaining - bruiserRemaining * threatCost;
     }
 
     public void SpawnWave()
@@ -124,13 +129,14 @@ public class ZombieSpawner : MonoBehaviour
 
         Zombie zombie = Instantiate(zombiePrefab, position, Quaternion.identity).GetComponent<Zombie>();
 
-        if (bruiserRemaining > 0 && (spawnedThisNight % 6 == 5 || normalRemaining + runnerRemaining == 0))
+        int spawnNumber = spawnedThisNight + 1;
+        if (bruiserRemaining > 0 && (spawnNumber % Mathf.Max(1, bruiserSpawnSpacing) == 0 || normalRemaining + runnerRemaining == 0))
         {
             zombie.ApplySpawnScaling(NightHealthMultiplier * bruiserHealthMultiplier, bruiserSpeedMultiplier,
                 bruiserSizeMultiplier, bruiserDamageMultiplier, NightRewardMultiplier);
             bruiserRemaining--;
         }
-        else if (runnerRemaining > 0 && (spawnedThisNight % 3 == 2 || normalRemaining == 0))
+        else if (runnerRemaining > 0 && (spawnNumber % Mathf.Max(1, runnerSpawnSpacing) == 0 || normalRemaining == 0))
         {
             zombie.ApplySpawnScaling(NightHealthMultiplier * runnerHealthMultiplier, runnerSpeedMultiplier,
                 runnerSizeMultiplier, runnerDamageMultiplier, NightRewardMultiplier);
