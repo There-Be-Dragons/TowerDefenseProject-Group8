@@ -188,6 +188,7 @@ public class GameManager : MonoBehaviour
         isNight = true;
         nightNumber++;
         timeLeft = nightLength;
+        UIController.Instance.ToggleEndDayButton(false);
         OnNightStart?.Invoke();
     }
 
